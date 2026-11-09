@@ -28,6 +28,8 @@ from .tokens import _spoken_ms
 
 INTRUSION = "INTRUSION"
 NOTE = "NOTE"               # not a mark: something for the review sheet only
+PLACEHOLDER = "PLACEHOLDER" # "something, 44": a word said in the item's place
+PLACEHOLDER_GAP_MS = 2500.0 # the value must follow within this long
 SENTENCE_PAUSE_MS = 350.0   # words with less silence than this between them are said in one breath
 VOC_JOIN_MS = 700.0         # vocalization words closer than this are one vocalization
 VOC_MERGE_GAP_MS = 200.0    # vocalizations separated by less silence than this are one vocalization
@@ -155,6 +157,23 @@ def apply(decisions: list[Decision], numbers: bool, value_range: tuple[int, int]
                 return e, sim
         return None
 
+    def placeholder_word(i: int):
+        """In a value-recall task a participant who cannot get the item may still give the
+        value: "something, 44", "blank, 12". The word stands in the item's place and is
+        written as said, so the value has something to attach to. It must be one clearly
+        heard real word, said on its own, with a value straight after it."""
+        d = ds[i]
+        if d.kind != VOC or d.voc_kind != SPEECH or not d.voc_words or spoken_neighbour(i):
+            return None
+        word = max(set(w.lower() for w in d.voc_words), key=[w.lower() for w in d.voc_words].count)
+        word = re.sub(r"[^a-z']", "", word)
+        if not word or lx.word_class(word) == FILLER or word in lx.LEAD_IN_WORDS or not ph.is_dictionary_word(word) \
+                or d.agreement < MIN_WORD_AGREEMENT:
+            return None
+        if i + 1 < n and ds[i + 1].kind == NUMBER and ds[i + 1].t_ms - d.t_ms < PLACEHOLDER_GAP_MS:
+            return word
+        return None
+
     # ---- 1. settle what each decision is ----
     kinds: list[str | None] = []
     leans: dict[int, tuple] = {}
@@ -181,6 +200,8 @@ def apply(decisions: list[Decision], numbers: bool, value_range: tuple[int, int]
             elif d.homophone_value is not None and numbers and not spoken_neighbour(i) and not number_neighbour(i) \
                     and d.voc_kind == SPEECH:
                 kinds.append("HOMOPHONE")
+            elif numbers and placeholder_word(i):
+                kinds.append(PLACEHOLDER)
             else:
                 kinds.append(VOC)
 
@@ -255,7 +276,7 @@ def apply(decisions: list[Decision], numbers: bool, value_range: tuple[int, int]
                 wants_value = False
             else:
                 kinds[i] = VOC
-        elif k in (ITEM, INTRUSION, LEAN, "COMPOUND"):
+        elif k in (ITEM, INTRUSION, LEAN, "COMPOUND", PLACEHOLDER):
             wants_value = True
 
     # ---- 3. build events ----
@@ -320,6 +341,14 @@ def apply(decisions: list[Decision], numbers: bool, value_range: tuple[int, int]
                        heard=" ".join(q.text.lower() for q in parts), support=min(q.support for q in parts),
                        n_phones=sum(_count_phones(q.words) for q in parts))
             ev.flags.append("not in the wordpool (an intrusion of several words?)")
+            events.append(ev)
+        elif k == PLACEHOLDER:
+            word = placeholder_word(i)
+            cls, sc = _first_class([word])
+            ev = Event(INTRUSION, re.sub(r"[^A-Z0-9]", "", word.upper()), -1, Unit(d.t_ms, cls, sc, d.time_uncertain),
+                       confidence=conf, heard=heard, support=d.support, n_phones=_count_phones([word]))
+            ev.tentative = d.support < OWN_SOUND_BELOW
+            ev.flags.append(f'"{word}" said in place of an item, with a value after it; written as said')
             events.append(ev)
         elif k == INTRUSION:
             cls, sc = _first_class(d.words)

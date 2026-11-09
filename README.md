@@ -8,7 +8,8 @@ annotated it writes a draft that Penn TotalRecall opens as an annotation in prog
 
 - each recalled item, with its wordpool number;
 - each spoken tip value as a numeral (`15`, wordpool number `-1`), the form the VCFROP event parser expects;
-- words that are not in the wordpool, as intrusions;
+- words that are not in the wordpool, as intrusions, including a word said in an
+  item's place with a value after it ("something, 44" is written `SOMETHING`, `44`);
 - with `--words-only` (the VCFROP convention) nothing else; otherwise `<>` for everything
   else the participant voices, plus one `<>` for every further full second, as the
   Annotation Gauntlet rulebook asks;

@@ -146,6 +146,25 @@ def test_two_numbers_written_as_one_token(pool):
     assert got == [("ITEM", "TULIPS", 12), ("NUMBER", "20", -1), ("NUMBER", "25", -1)]
 
 
+def test_a_word_said_in_place_of_an_item_is_written(pool):
+    got, evs = events(pool, "something@1.0 forty@2.0 four@2.3 tulips@5.0 nine@5.8")
+    assert got == [("INTRUSION", "SOMETHING", -1), ("NUMBER", "44", -1), ("ITEM", "TULIPS", 12), ("NUMBER", "9", -1)]
+    assert any("in place of an item" in f for f in evs[0].flags)
+    got, _ = events(pool, "blank@1.0 twelve@1.8")
+    assert got == [("INTRUSION", "BLANK", -1), ("NUMBER", "12", -1)]
+    # but not a filler, not a word inside a sentence, and not a word with no value after it
+    got, _ = events(pool, "um@1.0 twelve@1.8")
+    assert got[0][0] != "INTRUSION"
+    got, _ = events(pool, "I@1.0 don't@1.2 know@1.4 twelve@2.0")
+    assert [k for k, _, _ in got] == ["VOC", "NUMBER"]
+    got, _ = events(pool, "something@1.0 tulips@4.0 nine@4.8")
+    assert got == [("VOC", "<>", -1), ("ITEM", "TULIPS", 12), ("NUMBER", "9", -1)]
+    # and words that merely lead into a number are not placeholders
+    for lead in ("about", "maybe", "like", "to"):
+        got, _ = events(pool, f"tulips@1.0 {lead}@1.8 twelve@2.1")
+        assert [k for k, _, _ in got] == ["ITEM", "VOC", "NUMBER"], lead
+
+
 def test_intrusion_is_written_as_a_word(pool):
     got, evs = events(pool, "sandwich@1.0 twelve@1.8")
     assert got == [("INTRUSION", "SANDWICH", -1), ("NUMBER", "12", -1)]

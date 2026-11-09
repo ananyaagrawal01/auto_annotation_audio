@@ -54,6 +54,14 @@ basically literally exactly pretty stuff kinda
 
 # Extra sentence words for the Value Courier "item, tip" recall.
 VALUE_SPEECH_WORDS = set("tip tips tipped dollar dollars buck bucks cent cents delivered delivery deliver store stores value worth".split())
+# Words that lead into a number without standing for anything ("about fifteen", "maybe
+# twenty", "for twelve", "it's thirty"): never a placeholder for a forgotten item.
+LEAD_IN_WORDS = set("""
+a an the and or but so then than to for of at by in on with from about around roughly approximately almost nearly
+exactly definitely probably maybe perhaps like just only also even still over under up down
+i i'd i'll i'm i've it it's its that that's this he she we they was is are be been
+say said says think thought guess mean feel know remember um uh well okay ok oh ah yeah no not
+""".split())
 
 _UNITS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
           "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
