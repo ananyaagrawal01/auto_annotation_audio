@@ -28,6 +28,9 @@ def fake_annotate(rec, cfg, engine):
     if not cfg.vocalizations:
         evs = evs[:2]
         marks = marks[:2]
+    if cfg.all_sounds:
+        evs.append(Event("VOC", "<>", -1, Unit(7000.0), onset_ms=6995.0, end_ms=7300.0, heard="(not transcribed)", acoustic_only=True))
+        marks.append(Mark(6995.0, -1, "<>"))
     return FileResult(marks=marks, events=evs, duration_ms=2000.0, n_views=5), 2.0
 
 
@@ -127,3 +130,8 @@ def test_compare_timing_tolerance(session, fake, tmp_path):
     text = (out_dir / "summary.txt").read_text()
     assert "Timing errors on words (> 1000 ms):      0" in text
     assert "Words found with the right label:      2" in text
+
+
+def test_all_sounds_flag_reaches_the_config(session, fake):
+    cli.main(["draft", str(session / "1.wav"), "--all-sounds"])
+    assert [m.time_ms for m in read_ann(session / "1.tmp")][-1] == 6995.0

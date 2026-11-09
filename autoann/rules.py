@@ -575,3 +575,16 @@ def words_only(events: list[Event]) -> list[Event]:
         e.flags = [f for f in e.flags if not (f.startswith("lasts about 1 s") or f.startswith("judged longer than 1 s"))]
         out.append(e)
     return out
+
+
+def untranscribed_to_notes(events: list[Event]) -> list[Event]:
+    """Sounds that no recognition pass could turn into words (a hum, a throat noise, a
+    mumble) are not written as marks; they go on the review sheet instead, for a person
+    to decide. Vocalizations the recogniser heard as speech sounds ("um", "uh", "I don't
+    know") are unaffected."""
+    for e in events:
+        if e.kind == VOC and e.acoustic_only:
+            e.kind, e.text, e.num, e.n_cont = NOTE, "", -1, 0
+            e.heard = "a voiced sound nobody could transcribe"
+            e.flags = ["no mark written: could be an mm / hmm, or just a breath or noise; add a <> only if it is a vocalization"]
+    return events

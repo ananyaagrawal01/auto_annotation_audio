@@ -54,7 +54,7 @@ def _what(r: dict) -> str:
     if r["kind"] == VOC:
         return "<>"
     if r["kind"] == NOTE:
-        return f"(no mark) heard: {r['heard']}"
+        return f"(no mark) {r['heard']}"
     if r["kind"] == NUMBER:
         return f"{r['word']} (value)"
     if r["kind"] == INTRUSION:

@@ -128,6 +128,9 @@ def test_untranscribed_voiced_sound_becomes_a_vocalization_but_clicks_do_not():
     evs = rules.place([rules.Event("ITEM", "APPLE", 1, Unit(1040.0, "vowel"))], env, bursts, x, SR)
     assert [(e.kind, e.acoustic_only) for e in evs] == [("ITEM", False), ("VOC", True)]
     assert abs(evs[1].onset_ms - 2995.0) <= 10.0 and evs[1].flags
+    # by default such a sound is a note for the review sheet, not a mark
+    evs = rules.untranscribed_to_notes(evs)
+    assert [e.kind for e in evs] == ["ITEM", "NOTE"] and evs[1].n_cont == 0
 
 
 def test_silence_gives_nothing():

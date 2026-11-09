@@ -26,7 +26,8 @@ class Config:
     whisper: str | None = None     # also consult Whisper: "turbo", "small.en", "base.en"
     threads: int | None = None
     value_range: tuple[int, int] = (1, 50)   # values outside this range are flagged for review
-    vocalizations: bool = True     # False: write only words and values, no <> marks (the VCFROP convention)
+    vocalizations: bool = True     # False: write only words and values, no <> marks at all
+    all_sounds: bool = False       # True: also mark voiced sounds no recognition pass could transcribe (hums, mumbles)
 
     def view_specs(self) -> list[ViewSpec]:
         return (DEFAULT_VIEWS + EXTRA_VIEWS)[: max(1, min(9, self.n_views))]
@@ -168,6 +169,8 @@ def annotate_audio(x: np.ndarray, sr: int, pool: Wordpool, cfg: Config, engine: 
         rules.pair_notes(events)
     if not cfg.vocalizations:
         events = rules.words_only(events)
+    elif not cfg.all_sounds:
+        events = rules.untranscribed_to_notes(events)
     marks: list[Mark] = []
     for e in events:
         if e.kind == rules.NOTE:

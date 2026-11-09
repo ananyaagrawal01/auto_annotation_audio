@@ -28,7 +28,7 @@ def _config(args):
         except ValueError:
             raise SystemExit("--value-range must look like 1-50")
     return Config(numbers=not args.no_values, n_views=args.passes, whisper=args.whisper, threads=args.threads,
-                  value_range=(lo, hi), vocalizations=not args.words_only)
+                  value_range=(lo, hi), vocalizations=not args.words_only, all_sounds=args.all_sounds)
 
 
 def _settings_line(cfg, engine) -> str:
@@ -36,6 +36,8 @@ def _settings_line(cfg, engine) -> str:
     s += ". Spoken numbers written as values" if cfg.numbers else ". Plain free recall (numbers are not values)"
     if not cfg.vocalizations:
         s += ". Words and values only, no <> marks"
+    elif cfg.all_sounds:
+        s += ". <> marks include untranscribed sounds"
     return s
 
 
@@ -283,7 +285,10 @@ def build_parser() -> argparse.ArgumentParser:
             q.add_argument("--all-wavs", action="store_true", help="include every .wav, not just numbered lists and final recall")
         q.add_argument("--no-values", action="store_true", help="plain free recall: do not treat spoken numbers as tip values")
         q.add_argument("--words-only", action="store_true",
-                       help="write only words and values, no <> marks (the VCFROP convention)")
+                       help="write only words and values, no <> marks at all")
+        q.add_argument("--all-sounds", action="store_true",
+                       help="also write <> for voiced sounds the recogniser could not transcribe (hums, mumbles); "
+                            "by default those are only listed on the review sheet")
         q.add_argument("--value-range", default="1-50", help="values outside this range are flagged (default 1-50)")
         q.add_argument("--passes", type=int, default=5, help="recognition passes per recording, 1-9 (default 5; more = slower, steadier)")
         q.add_argument("--whisper", choices=["turbo", "small.en", "base.en"], help="also consult a Whisper model (slower)")
@@ -309,7 +314,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     u = sub.add_parser("undo", help="remove this program's drafts that nobody has edited")
     u.add_argument("paths", nargs="+")
-    u.set_defaults(func=cmd_undo, wordpool=None, all_wavs=True, words_only=False)
+    u.set_defaults(func=cmd_undo, wordpool=None, all_wavs=True, words_only=False, all_sounds=False)
 
     m = sub.add_parser("models", help="download the recognition model(s) now")
     m.add_argument("--whisper", choices=["turbo", "small.en", "base.en"])

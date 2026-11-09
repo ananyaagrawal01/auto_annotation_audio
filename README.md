@@ -10,9 +10,10 @@ annotated it writes a draft that Penn TotalRecall opens as an annotation in prog
 - each spoken tip value as a numeral (`15`, wordpool number `-1`), the form the VCFROP event parser expects;
 - words that are not in the wordpool, as intrusions, including a word said in an
   item's place with a value after it ("something, 44" is written `SOMETHING`, `44`);
-- with `--words-only` (the VCFROP convention) nothing else; otherwise `<>` for everything
-  else the participant voices, plus one `<>` for every further full second, as the
-  Annotation Gauntlet rulebook asks;
+- `<>` for what the participant says that is not a word: "um", "uh", "hmm", "I don't
+  know", "wait, wrong word", plus one `<>` for every further full second it goes on;
+  a sound the recogniser could not make into speech at all (a hum, a breath, a noise)
+  is not marked but listed on the review sheet for a person to decide;
 - every mark placed 5 ms before the sound starts.
 
 A person then listens to each recording in Penn TotalRecall, fixes what is wrong and
@@ -49,14 +50,10 @@ The first run downloads the speech recognition model (about 0.5 GB, kept in
 
 ```
 # after pinching a session as usual
-~/autoann-env/bin/autoann draft ~/parse_files/VCFROP/LTP123/session_2 --words-only
+~/autoann-env/bin/autoann draft ~/parse_files/VCFROP/LTP123/session_2
 ```
 
-(On Windows: `& $HOME\autoann-env\Scripts\autoann draft C:\...\session_2 --words-only`.)
-
-`--words-only` is the VCFROP convention: only items and tip values are marked, no `<>`
-vocalization marks. Leave it off for experiments annotated by the Annotation Gauntlet
-rules, where every vocalization is marked.
+(On Windows: `& $HOME\autoann-env\Scripts\autoann draft C:\...\session_2`.)
 
 Then open the session in Penn TotalRecall exactly as you normally would. The draft
 marks are already there. Listen through each recording, correct it, mark it
@@ -66,8 +63,8 @@ You can also give it a subject folder or the whole experiment folder; it works
 through every session and skips whatever is already annotated or in progress:
 
 ```
-autoann draft ~/parse_files/VCFROP --words-only --dry-run     # only list what it would do
-autoann draft ~/parse_files/VCFROP --words-only
+autoann draft ~/parse_files/VCFROP --dry-run     # only list what it would do
+autoann draft ~/parse_files/VCFROP
 ```
 
 A 75-second recording takes about half a minute to process.
@@ -99,7 +96,7 @@ Before relying on it, score it on sessions people have already annotated. This r
 the session folders and writes only to the report folder:
 
 ```
-autoann compare ~/parse_files/VCFROP --words-only --timing-tolerance 1000 --out ~/autoann_compare
+autoann compare ~/parse_files/VCFROP --timing-tolerance 1000 --out ~/autoann_compare
 ```
 
 The report uses the same rules as the Annotation Gauntlet checker, and for VCFROP it
@@ -107,18 +104,18 @@ also counts how many item–value pairs come out identical once the event parser
 them. By default a mark counts as mistimed if it is more than 25 ms from the human one,
 the gauntlet rule; VCFROP annotators place the mark anywhere on the word, so there
 `--timing-tolerance 1000` turns that check off. (The program's own marks are at the
-onset either way.)
+onset either way.) Add `--words-only` when the human files carry no `<>` marks, so
+that the program's vocalization marks are not counted against it.
 
 ## How accurate it is
 
 **Real VCFROP recordings: one subject so far** (LTP690 session 0, five recall periods,
-annotated by a lab annotator under the VCFROP convention: words and values only, marks
+annotated by a lab annotator; those files carry no `<>` marks and place word marks
 anywhere on the word). Of 136 words it labelled 134 correctly (98.5%), 66 of the 67
 spoken values came out as the right number, and 66 of 69 item–value pairs were identical
 to the human's as the event parser reads them (two values differed, one word was
-missed). Onset timing could not be judged against these files, since their marks are
-not at onsets. More sessions should be run through `compare` before the numbers above
-are taken as typical.
+missed). Onset timing and vocalizations could not be judged against these files. More
+sessions should be run through `compare` before the numbers above are taken as typical.
 
 The rest of what has been measured:
 
@@ -211,7 +208,10 @@ lead-in), so those are not reported.
 
 ```
 autoann draft PATH [PATH ...]
-  --words-only         write only words and values, no <> marks (the VCFROP convention)
+  --words-only         write only words and values, no <> marks at all
+  --all-sounds         also write <> for voiced sounds the recogniser could not
+                       transcribe (hums, mumbles); by default they are only listed on
+                       the review sheet
   --dry-run            list what would be done, write nothing
   --redo               replace this program's own drafts that nobody has edited
   --wordpool FILE      wordpool file, if it is not wordpool.txt or all_items.txt in
