@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autoann"
+dynamic = ["version"]
+description = "Automatic draft annotations of spoken recall recordings, in Penn TotalRecall format, for a person to check"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.23",
+    "scipy>=1.9",
+    "soundfile>=0.12",
+    "sherpa-onnx>=2.0.1,<3",
+    "cmudict>=1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+autoann = "autoann.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "autoann.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["autoann*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
