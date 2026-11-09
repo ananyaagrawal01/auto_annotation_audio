@@ -40,7 +40,7 @@ class Outcome:
 
 
 def event_rows(events) -> list[dict]:
-    return [{"time_ms": round(e.onset_ms, 1), "num": e.num, "word": e.text, "kind": e.kind,
+    return [{"time_ms": round(e.mark_ms or e.onset_ms, 1), "num": e.num, "word": e.text, "kind": e.kind,
              "confidence": round(e.confidence, 2), "end_ms": round(e.end_ms), "extra_marks": e.n_cont,
              "onset_method": e.unit.how if e.unit else "", "heard": e.heard, "flags": list(e.flags)} for e in events]
 

@@ -14,7 +14,8 @@ annotated it writes a draft that Penn TotalRecall opens as an annotation in prog
   know", "wait, wrong word", plus one `<>` for every further full second it goes on;
   a sound the recogniser could not make into speech at all (a hum, a breath, a noise)
   is not marked but listed on the review sheet for a person to decide;
-- every mark placed 5 ms before the sound starts.
+- every mark placed 5 ms before the sound starts (or, with `--vcfrop`, no `<>` marks and
+  each mark in the middle of the word).
 
 A person then listens to each recording in Penn TotalRecall, fixes what is wrong and
 marks it complete. The program never writes a finished annotation, never touches a
@@ -50,10 +51,15 @@ The first run downloads the speech recognition model (about 0.5 GB, kept in
 
 ```
 # after pinching a session as usual
-~/autoann-env/bin/autoann draft ~/parse_files/VCFROP/LTP123/session_2
+~/autoann-env/bin/autoann draft ~/parse_files/VCFROP/LTP123/session_2 --vcfrop
 ```
 
-(On Windows: `& $HOME\autoann-env\Scripts\autoann draft C:\...\session_2`.)
+(On Windows: `& $HOME\autoann-env\Scripts\autoann draft C:\...\session_2 --vcfrop`.)
+
+`--vcfrop` is the convention the lab's VCFROP annotators use: items, values and
+intrusions only, no `<>` marks, each mark placed in the middle of the word. Without it
+you get the Annotation Gauntlet rules: `<>` marks too, and every mark 5 ms before the
+sound starts.
 
 Then open the session in Penn TotalRecall exactly as you normally would. The draft
 marks are already there. Listen through each recording, correct it, mark it
@@ -63,8 +69,8 @@ You can also give it a subject folder or the whole experiment folder; it works
 through every session and skips whatever is already annotated or in progress:
 
 ```
-autoann draft ~/parse_files/VCFROP --dry-run     # only list what it would do
-autoann draft ~/parse_files/VCFROP
+autoann draft ~/parse_files/VCFROP --vcfrop --dry-run     # only list what it would do
+autoann draft ~/parse_files/VCFROP --vcfrop
 ```
 
 A 75-second recording takes about half a minute to process.
@@ -96,7 +102,7 @@ Before relying on it, score it on sessions people have already annotated. This r
 the session folders and writes only to the report folder:
 
 ```
-autoann compare ~/parse_files/VCFROP --timing-tolerance 1000 --out ~/autoann_compare
+autoann compare ~/parse_files/VCFROP --vcfrop --timing-tolerance 1000 --out ~/autoann_compare
 ```
 
 The report uses the same rules as the Annotation Gauntlet checker, and for VCFROP it
@@ -208,7 +214,10 @@ lead-in), so those are not reported.
 
 ```
 autoann draft PATH [PATH ...]
+  --vcfrop             the VCFROP convention: --words-only --mark-at middle
   --words-only         write only words and values, no <> marks at all
+  --mark-at middle     put each word's mark halfway through the word (at most 0.5 s in)
+                       instead of 5 ms before its sound starts
   --all-sounds         also write <> for voiced sounds the recogniser could not
                        transcribe (hums, mumbles); by default they are only listed on
                        the review sheet

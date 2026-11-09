@@ -15,6 +15,8 @@ from .lexicon import Wordpool
 from .tokens import tokenize
 from .views import DEFAULT_VIEWS, ViewSpec, render
 
+MID_WORD_MAX_MS = 500.0
+
 EXTRA_VIEWS = [ViewSpec("g60s40", 0.6, 40.0), ViewSpec("g05s67", 0.05, 67.0),
                ViewSpec("fast2", 0.5, 20.0, (50, 53)), ViewSpec("slow2", 0.9, 0.0, (53, 50))]
 
@@ -28,6 +30,7 @@ class Config:
     value_range: tuple[int, int] = (1, 50)   # values outside this range are flagged for review
     vocalizations: bool = True     # False: write only words and values, no <> marks at all
     all_sounds: bool = False       # True: also mark voiced sounds no recognition pass could transcribe (hums, mumbles)
+    mark_at: str = "start"         # "start": 5 ms before the sound (the gauntlet rule); "middle": halfway through the word
 
     def view_specs(self) -> list[ViewSpec]:
         return (DEFAULT_VIEWS + EXTRA_VIEWS)[: max(1, min(9, self.n_views))]
@@ -173,9 +176,14 @@ def annotate_audio(x: np.ndarray, sr: int, pool: Wordpool, cfg: Config, engine: 
         events = rules.untranscribed_to_notes(events)
     marks: list[Mark] = []
     for e in events:
+        e.mark_ms = e.onset_ms
+        if cfg.mark_at == "middle" and e.kind in (rules.ITEM, rules.NUMBER, rules.INTRUSION) and e.end_ms > e.onset_ms:
+            # halfway through the word, but never more than half a second in (a sound that runs on
+            # into noise must not push the mark off the word); vocalizations keep their onset
+            e.mark_ms = e.onset_ms + min((e.end_ms - e.onset_ms) / 2.0, MID_WORD_MAX_MS)
         if e.kind == rules.NOTE:
             continue
-        marks.append(Mark(round(e.onset_ms, 3), e.num, e.text))
+        marks.append(Mark(round(e.mark_ms, 3), e.num, e.text))
         for k in range(1, e.n_cont + 1):
             marks.append(Mark(round(e.onset_ms + 1000.0 * k, 3), -1, VOCALIZATION))
     marks.sort(key=lambda m: m.time_ms)

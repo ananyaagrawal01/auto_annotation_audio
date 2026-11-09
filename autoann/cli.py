@@ -27,8 +27,11 @@ def _config(args):
             lo, hi = (int(v) for v in args.value_range.split("-"))
         except ValueError:
             raise SystemExit("--value-range must look like 1-50")
+    words_only, mark_at = args.words_only, args.mark_at
+    if getattr(args, "vcfrop", False):
+        words_only, mark_at = True, "middle"
     return Config(numbers=not args.no_values, n_views=args.passes, whisper=args.whisper, threads=args.threads,
-                  value_range=(lo, hi), vocalizations=not args.words_only, all_sounds=args.all_sounds)
+                  value_range=(lo, hi), vocalizations=not words_only, all_sounds=args.all_sounds, mark_at=mark_at)
 
 
 def _settings_line(cfg, engine) -> str:
@@ -38,6 +41,7 @@ def _settings_line(cfg, engine) -> str:
         s += ". Words and values only, no <> marks"
     elif cfg.all_sounds:
         s += ". <> marks include untranscribed sounds"
+    s += ". Marks placed mid-word" if cfg.mark_at == "middle" else ". Marks placed at the start of each sound"
     return s
 
 
@@ -284,8 +288,14 @@ def build_parser() -> argparse.ArgumentParser:
             q.add_argument("--wordpool", help="wordpool file (default: wordpool.txt or all_items.txt in the session or subject folder)")
             q.add_argument("--all-wavs", action="store_true", help="include every .wav, not just numbered lists and final recall")
         q.add_argument("--no-values", action="store_true", help="plain free recall: do not treat spoken numbers as tip values")
+        q.add_argument("--vcfrop", action="store_true",
+                       help="the VCFROP convention: words and values only (no <> marks), each mark placed in the middle "
+                            "of the word; the same as --words-only --mark-at middle")
         q.add_argument("--words-only", action="store_true",
                        help="write only words and values, no <> marks at all")
+        q.add_argument("--mark-at", choices=["start", "middle"], default="start",
+                       help="where a word's mark goes: 5 ms before its sound starts (default, the gauntlet rule) "
+                            "or halfway through the word")
         q.add_argument("--all-sounds", action="store_true",
                        help="also write <> for voiced sounds the recogniser could not transcribe (hums, mumbles); "
                             "by default those are only listed on the review sheet")
@@ -314,7 +324,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     u = sub.add_parser("undo", help="remove this program's drafts that nobody has edited")
     u.add_argument("paths", nargs="+")
-    u.set_defaults(func=cmd_undo, wordpool=None, all_wavs=True, words_only=False, all_sounds=False)
+    u.set_defaults(func=cmd_undo, wordpool=None, all_wavs=True, words_only=False, all_sounds=False, mark_at="start")
 
     m = sub.add_parser("models", help="download the recognition model(s) now")
     m.add_argument("--whisper", choices=["turbo", "small.en", "base.en"])

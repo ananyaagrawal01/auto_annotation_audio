@@ -86,6 +86,7 @@ class Event:
     last_tau_ms: float = 0.0       # time of the last word folded into this event (vocalization runs)
     acoustic_only: bool = False
     n_phones: int = 0              # how many speech sounds it takes to say (0 = unknown)
+    mark_ms: float = 0.0           # where the mark is written (the onset, or mid-word)
 
 
 def _count_phones(words: list[str]) -> int:

@@ -24,7 +24,8 @@ def fake_annotate(rec, cfg, engine):
            Event("VOC", "<>", -1, Unit(3000.0), onset_ms=2995.0, end_ms=5200.0, heard="um", n_cont=2)]
     for e in evs:
         e.unit.how = "sound-start"
-    marks = [Mark(995.0, 1, "APPLE"), Mark(1495.0, -1, "15"), Mark(2995.0, -1, "<>"), Mark(3995.0, -1, "<>"), Mark(4995.0, -1, "<>")]
+        e.mark_ms = e.onset_ms if cfg.mark_at == "start" or e.kind == "VOC" else (e.onset_ms + e.end_ms) / 2
+    marks = [Mark(evs[0].mark_ms, 1, "APPLE"), Mark(evs[1].mark_ms, -1, "15"), Mark(2995.0, -1, "<>"), Mark(3995.0, -1, "<>"), Mark(4995.0, -1, "<>")]
     if not cfg.vocalizations:
         evs = evs[:2]
         marks = marks[:2]
@@ -135,3 +136,10 @@ def test_compare_timing_tolerance(session, fake, tmp_path):
 def test_all_sounds_flag_reaches_the_config(session, fake):
     cli.main(["draft", str(session / "1.wav"), "--all-sounds"])
     assert [m.time_ms for m in read_ann(session / "1.tmp")][-1] == 6995.0
+
+
+def test_vcfrop_preset(session, fake):
+    cli.main(["draft", str(session / "1.wav"), "--vcfrop"])
+    got = read_ann(session / "1.tmp")
+    assert [(m.word, m.time_ms) for m in got] == [("APPLE", 1197.5), ("15", 1697.5)]     # mid-word, no <>
+    assert "mid-word" in (session / "auto_annotation" / "review.txt").read_text()

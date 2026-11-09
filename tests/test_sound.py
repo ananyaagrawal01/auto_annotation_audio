@@ -153,3 +153,19 @@ def test_long_recordings_are_cut_in_quiet_places():
     for _, b in pieces[:-1]:
         assert (b / sr) % 4 >= 3.0                      # every cut falls in a quiet second
     assert split_long(np.zeros(sr * 75, dtype=np.float32)) == [(0, sr * 75)]
+
+
+def test_marks_can_go_mid_word():
+    from autoann.lexicon import Wordpool
+    from autoann.pipeline import Config, annotate_audio
+    from autoann.asr import Word
+    import tempfile, pathlib
+    d = pathlib.Path(tempfile.mkdtemp()); (d / "w.txt").write_text("apple\n")
+    pool = Wordpool.from_files(d / "w.txt")
+    x = scene([(2.0, voiced(0.4), 0)])
+    timed = {f"v{i}": [Word("apple", 2040.0, -0.05)] for i in range(5)}
+    start = annotate_audio(x, SR, pool, Config(numbers=True, mark_at="start"), timed=timed)
+    mid = annotate_audio(x, SR, pool, Config(numbers=True, mark_at="middle"), timed=timed)
+    assert abs(start.marks[0].time_ms - 1995.0) <= 8.0
+    assert 2150.0 <= mid.marks[0].time_ms <= 2250.0          # the sound runs 2000-2400 ms
+    assert abs(mid.events[0].mark_ms - mid.marks[0].time_ms) < 0.001
