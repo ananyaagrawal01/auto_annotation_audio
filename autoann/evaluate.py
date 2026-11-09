@@ -42,14 +42,14 @@ class Cmp:
         return m.is_vocalization
 
 
-def compare(test: list[Mark], qc: list[Mark]) -> list[Cmp]:
+def compare(test: list[Mark], qc: list[Mark], tolerance_ms: float = TOLERANCE_MS) -> list[Cmp]:
     used = [False] * len(test)
     out: list[Cmp] = []
 
     def nonmatch(q: Mark, claim: bool) -> Cmp:
         if test:
             j = min(range(len(test)), key=lambda k: abs(test[k].time_ms - q.time_ms))
-            if abs(test[j].time_ms - q.time_ms) < TOLERANCE_MS:
+            if abs(test[j].time_ms - q.time_ms) < tolerance_ms:
                 if claim:
                     used[j] = True
                 return Cmp(MISMATCH, q, test[j])
@@ -91,6 +91,7 @@ class Summary:
     voc_diffs: list[float] = field(default_factory=list)
     n_qc_numbers: int = 0
     numbers_matched: int = 0
+    tolerance_ms: float = TOLERANCE_MS
 
     def add(self, cmps: list[Cmp]) -> None:
         for c in cmps:
@@ -120,7 +121,7 @@ class Summary:
                     self.word_mismatch += 1
             elif c.kind == MATCH:
                 (self.voc_diffs if c.qc.is_vocalization else self.word_diffs).append(c.diff)
-                if abs(c.diff) > TOLERANCE_MS:
+                if abs(c.diff) > self.tolerance_ms:
                     if c.qc.is_vocalization:
                         self.timing_vocs += 1
                     else:
@@ -156,7 +157,7 @@ class Summary:
         L.append(f"Words only in QC (missed):          {self.words_only_qc:4d} ({pct(self.words_only_qc, self.n_qc_words)})")
         L.append(f"Words only in test (extra):         {self.words_only_test:4d} ({pct(self.words_only_test, self.n_qc_words)})")
         L.append(f"Mismatches on words:                {self.word_mismatch:4d} ({pct(self.word_mismatch, self.n_qc_words)})")
-        L.append(f"Timing errors on words (> {TOLERANCE_MS:.0f} ms):   {self.timing_words:4d} ({pct(self.timing_words, self.n_qc_words)})")
+        L.append(f"Timing errors on words (> {self.tolerance_ms:.0f} ms):   {self.timing_words:4d} ({pct(self.timing_words, self.n_qc_words)})")
         L.append("")
         L.append(f"Vocalizations only in QC (missed):  {self.vocs_only_qc:4d} ({pct(self.vocs_only_qc, self.n_qc_vocs)})")
         L.append(f"Vocalizations only in test (extra): {self.vocs_only_test:4d} ({pct(self.vocs_only_test, self.n_qc_vocs)})")
@@ -178,11 +179,11 @@ class Summary:
         return "\n".join(L)
 
 
-def describe(cmps: list[Cmp]) -> list[str]:
+def describe(cmps: list[Cmp], tolerance_ms: float = TOLERANCE_MS) -> list[str]:
     """One line per disagreement, for the per-file detail listing."""
     out = []
     for c in sorted(cmps, key=lambda c: (c.qc or c.test).time_ms):
-        if c.kind == MATCH and abs(c.diff) <= TOLERANCE_MS:
+        if c.kind == MATCH and abs(c.diff) <= tolerance_ms:
             continue
         if c.kind == MATCH:
             out.append(f"  timing   {c.qc.time_ms:9.0f}  {c.qc.word:14s} automatic mark is {c.diff:+.0f} ms off")

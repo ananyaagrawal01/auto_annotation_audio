@@ -50,11 +50,16 @@ def test_wordpool_numbers_are_line_numbers(pool):
     ("half and half", "HALF-AND-HALF"), ("sweet and low", "SWEET-N-LOW"), ("x-ray machine", "X-RAY_MACHINE"),
     ("X ray machine", "X-RAY_MACHINE"),
     # exact homophones and recogniser misspellings of wordpool words
-    ("flower", "FLOUR"), ("brakes", "BREAKS"), ("mozarella", "MOZZARELLA"), ("knot", "KNOT"),
+    ("flower", "FLOUR"), ("brakes", "BREAKS"), ("mozarella", "MOZZARELLA"), ("knot", "KNOT"), ("tulip's", "TULIPS"),
 ])
 def test_items_are_found_however_the_recogniser_spells_them(pool, said, want):
     toks = tokenize([Word(w, 1000.0 + 300 * i) for i, w in enumerate(said.split())], pool, numbers=True)
     assert [(t.kind, t.text) for t in toks] == [(lx.ITEM, want)]
+
+
+def test_homophones_need_no_review(pool):
+    toks = tokenize([Word("flower", 1000.0)], pool, numbers=True)
+    assert toks[0].kind == lx.ITEM and toks[0].text == "FLOUR" and toks[0].exact
 
 
 def test_real_words_that_merely_sound_alike_are_not_swallowed(pool):
@@ -254,3 +259,13 @@ def test_letter_to_sound_rules_never_fail():
     for w in ("the", "tee", "yodo", "a", "e", "i", "o", "u", "y", "ye", "eye", "gnu", "xyz", "q", "qu"):
         ph.pronunciations(w)
     assert ph._rules("yodo") == ("Y", "OW", "D", "OW")
+
+
+def test_words_only_drops_vocalizations_but_keeps_a_note_for_unclear_words(pool):
+    _, evs = events(pool, "um@0.5 tulips@1.0 fifteen@1.8 tulp@3.0 I@5.0 think@5.2 that's@5.4 it@5.6")
+    kinds_before = [e.kind for e in evs]
+    assert kinds_before.count("VOC") == 3
+    out = rules.words_only(evs)
+    assert [(e.kind, e.text) for e in out] == [("ITEM", "TULIPS"), ("NUMBER", "15"), ("NOTE", "")]
+    assert any("unclear word" in f for f in out[2].flags) and out[2].heard == "tulp"
+    assert all(e.n_cont == 0 for e in out)

@@ -90,6 +90,8 @@ def tokenize(words: list[Word], pool: Wordpool, numbers: bool = False, source: s
                 continue
             span = clean[i:i + L]
             e = pool.exact(span)
+            if e is None and span[-1].endswith("'s"):
+                e = pool.exact(span[:-1] + [span[-1][:-2] + "s"])     # "lily's" is how a recogniser spells "lilies"
             if e is None and L == 1:
                 e = pool.respelled(span[0])
             if e is not None:
@@ -112,7 +114,8 @@ def tokenize(words: list[Word], pool: Wordpool, numbers: bool = False, source: s
                         need = HOMOPHONE_SIM      # another real word: only if it sounds identical
                 near = pool.nearest(span, 1)
                 if near and near[0][1] >= need and max((len(p) for p in near[0][0].prons), default=0) >= (3 if need > 0.99 else 4):
-                    hit = (near[0][0], L, False)
+                    # a different spelling of the same sounds ("tyres", "flower" for FLOUR) is as good as exact
+                    hit = (near[0][0], L, near[0][1] >= HOMOPHONE_SIM)
                     break
         if hit is not None:
             e, L, exact = hit

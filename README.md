@@ -9,7 +9,9 @@ annotated it writes a draft that Penn TotalRecall opens as an annotation in prog
 - each recalled item, with its wordpool number;
 - each spoken tip value as a numeral (`15`, wordpool number `-1`), the form the VCFROP event parser expects;
 - words that are not in the wordpool, as intrusions;
-- `<>` for everything else the participant voices, plus one `<>` for every further full second;
+- with `--words-only` (the VCFROP convention) nothing else; otherwise `<>` for everything
+  else the participant voices, plus one `<>` for every further full second, as the
+  Annotation Gauntlet rulebook asks;
 - every mark placed 5 ms before the sound starts.
 
 A person then listens to each recording in Penn TotalRecall, fixes what is wrong and
@@ -46,10 +48,14 @@ The first run downloads the speech recognition model (about 0.5 GB, kept in
 
 ```
 # after pinching a session as usual
-~/autoann-env/bin/autoann draft ~/parse_files/VCFROP/LTP123/session_2
+~/autoann-env/bin/autoann draft ~/parse_files/VCFROP/LTP123/session_2 --words-only
 ```
 
-(On Windows: `& $HOME\autoann-env\Scripts\autoann draft C:\...\session_2`.)
+(On Windows: `& $HOME\autoann-env\Scripts\autoann draft C:\...\session_2 --words-only`.)
+
+`--words-only` is the VCFROP convention: only items and tip values are marked, no `<>`
+vocalization marks. Leave it off for experiments annotated by the Annotation Gauntlet
+rules, where every vocalization is marked.
 
 Then open the session in Penn TotalRecall exactly as you normally would. The draft
 marks are already there. Listen through each recording, correct it, mark it
@@ -59,8 +65,8 @@ You can also give it a subject folder or the whole experiment folder; it works
 through every session and skips whatever is already annotated or in progress:
 
 ```
-autoann draft ~/parse_files/VCFROP --dry-run     # only list what it would do
-autoann draft ~/parse_files/VCFROP
+autoann draft ~/parse_files/VCFROP --words-only --dry-run     # only list what it would do
+autoann draft ~/parse_files/VCFROP --words-only
 ```
 
 A 75-second recording takes about half a minute to process.
@@ -92,17 +98,28 @@ Before relying on it, score it on sessions people have already annotated. This r
 the session folders and writes only to the report folder:
 
 ```
-autoann compare ~/parse_files/VCFROP --out ~/autoann_compare
+autoann compare ~/parse_files/VCFROP --words-only --timing-tolerance 1000 --out ~/autoann_compare
 ```
 
-The report uses the same rules as the Annotation Gauntlet checker (a mark counts as
-mistimed if it is more than 25 ms from the human one), and for VCFROP it also counts
-how many item–value pairs come out identical once the event parser has read them.
+The report uses the same rules as the Annotation Gauntlet checker, and for VCFROP it
+also counts how many item–value pairs come out identical once the event parser has read
+them. By default a mark counts as mistimed if it is more than 25 ms from the human one,
+the gauntlet rule; VCFROP annotators place the mark anywhere on the word, so there
+`--timing-tolerance 1000` turns that check off. (The program's own marks are at the
+onset either way.)
 
 ## How accurate it is
 
-**It has not yet been run on real VCFROP recordings**: it was built without access to
-them. What has been measured so far:
+**Real VCFROP recordings: one subject so far** (LTP690 session 0, five recall periods,
+annotated by a lab annotator under the VCFROP convention: words and values only, marks
+anywhere on the word). Of 136 words it labelled 134 correctly (98.5%), 66 of the 67
+spoken values came out as the right number, and 66 of 69 item–value pairs were identical
+to the human's as the event parser reads them (two values differed, one word was
+missed). Onset timing could not be judged against these files, since their marks are
+not at onsets. More sessions should be run through `compare` before the numbers above
+are taken as typical.
+
+The rest of what has been measured:
 
 **Real recordings: the lab's Annotation Gauntlet** (`pennmem/annotation_gauntlet`,
 12 recall periods of plain free recall with the expert "QC" annotation: 83 words and 65
@@ -193,6 +210,7 @@ lead-in), so those are not reported.
 
 ```
 autoann draft PATH [PATH ...]
+  --words-only         write only words and values, no <> marks (the VCFROP convention)
   --dry-run            list what would be done, write nothing
   --redo               replace this program's own drafts that nobody has edited
   --wordpool FILE      wordpool file, if it is not wordpool.txt or all_items.txt in
@@ -210,6 +228,9 @@ autoann draft PATH [PATH ...]
                        until the marker is removed)
 
 autoann compare PATH [PATH ...] [--out DIR]     score against human .ann files
+  --timing-tolerance MS   a mark further than this from the human one is a timing
+                          error (default 25; use 1000 where marks are placed anywhere
+                          on the word, as in VCFROP)
 autoann undo PATH [PATH ...]                    remove untouched drafts
 autoann models                                  download the recognition model now
 ```
@@ -242,7 +263,7 @@ favoured when something is unclear.
 
 ```
 pip install pytest
-python -m pytest                       # about 85 tests, a few seconds, no model needed
+python -m pytest                       # about 100 tests, a few seconds, no model needed
 AUTOANN_GAUNTLET=/path/to/annotation_gauntlet python -m pytest tests/test_gauntlet.py
 ```
 

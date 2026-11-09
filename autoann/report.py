@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import __version__
 
-VOC, NUMBER, INTRUSION, ITEM = "VOC", "NUMBER", "INTRUSION", "ITEM"
+VOC, NUMBER, INTRUSION, ITEM, NOTE = "VOC", "NUMBER", "INTRUSION", "ITEM", "NOTE"
 
 
 @dataclass
@@ -53,6 +53,8 @@ def clock(ms: float) -> str:
 def _what(r: dict) -> str:
     if r["kind"] == VOC:
         return "<>"
+    if r["kind"] == NOTE:
+        return f"(no mark) heard: {r['heard']}"
     if r["kind"] == NUMBER:
         return f"{r['word']} (value)"
     if r["kind"] == INTRUSION:
@@ -130,6 +132,8 @@ def marks_csv(outcomes: list[Outcome]) -> str:
     w.writerow(CSV_FIELDS)
     for o in outcomes:
         for r in o.rows:
+            if r["kind"] == NOTE:
+                continue
             w.writerow([o.wav.name, f"{r['time_ms']:.1f}", r["num"], r["word"], r["kind"], f"{r['confidence']:.2f}", r["end_ms"],
                         r["extra_marks"], r["onset_method"], r["heard"], " | ".join(r["flags"])])
     return buf.getvalue()
@@ -157,5 +161,6 @@ def one_line(o: Outcome) -> str:
     bits = [f"{words} words"]
     if values:
         bits.append(f"{values} values")
-    bits.append(f"{vocs} vocalizations")
+    if vocs:
+        bits.append(f"{vocs} vocalizations")
     return f"  {o.name}: {', '.join(bits)} ({len(o.flagged)} flagged, {o.seconds:.0f} s)"

@@ -27,6 +27,7 @@ from .onsets import Unit, is_body, place_units
 from .tokens import _spoken_ms
 
 INTRUSION = "INTRUSION"
+NOTE = "NOTE"               # not a mark: something for the review sheet only
 SENTENCE_PAUSE_MS = 350.0   # words with less silence than this between them are said in one breath
 VOC_JOIN_MS = 700.0         # vocalization words closer than this are one vocalization
 VOC_MERGE_GAP_MS = 200.0    # vocalizations separated by less silence than this are one vocalization
@@ -526,3 +527,22 @@ def pair_notes(events: list[Event]) -> None:
     if words and len(lonely) <= 0.5 * len(words):
         for i in lonely:
             events[i].flags.append("no value heard after this word")
+
+
+def words_only(events: list[Event]) -> list[Event]:
+    """The VCFROP convention: only words and values are marked, nothing else. Vocalizations
+    and the one-per-second continuation marks go; a vocalization that might have been a
+    mumbled word is kept as a note for the review sheet (it produces no mark)."""
+    out: list[Event] = []
+    for e in events:
+        if e.kind == VOC:
+            unclear = [f for f in e.flags if f.startswith("unclear word")]
+            if unclear:
+                e.kind, e.text, e.num, e.n_cont = NOTE, "", -1, 0
+                e.flags = ["no mark written: sounded like talk, but one word was unclear"] + unclear
+                out.append(e)
+            continue
+        e.n_cont = 0
+        e.flags = [f for f in e.flags if not (f.startswith("lasts about 1 s") or f.startswith("judged longer than 1 s"))]
+        out.append(e)
+    return out

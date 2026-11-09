@@ -28,12 +28,14 @@ def _config(args):
         except ValueError:
             raise SystemExit("--value-range must look like 1-50")
     return Config(numbers=not args.no_values, n_views=args.passes, whisper=args.whisper, threads=args.threads,
-                  value_range=(lo, hi))
+                  value_range=(lo, hi), vocalizations=not args.words_only)
 
 
 def _settings_line(cfg, engine) -> str:
     s = engine.note
     s += ". Spoken numbers written as values" if cfg.numbers else ". Plain free recall (numbers are not values)"
+    if not cfg.vocalizations:
+        s += ". Words and values only, no <> marks"
     return s
 
 
@@ -183,7 +185,8 @@ def cmd_compare(args) -> int:
     _say(f"autoann {__version__}: comparing against {len(have)} human-annotated recording(s). Nothing is written to the session folders.")
     _say("Loading the speech recogniser ...")
     engine = Engine(cfg)
-    total, pairs_total, pairs_strict = ev.Summary(), ev.PairSummary(), ev.PairSummary(voc_breaks=True)
+    tol = float(args.timing_tolerance)
+    total, pairs_total, pairs_strict = ev.Summary(tolerance_ms=tol), ev.PairSummary(), ev.PairSummary(voc_breaks=True)
     per_session: dict[str, ev.Summary] = {}
     rows = []
     num_clash: list[str] = []
@@ -200,29 +203,29 @@ def cmd_compare(args) -> int:
         t_audio += dur
         t_run += time.time() - t0
         qc = read_ann(r.sibling("ann"))
-        cm = ev.compare(res.marks, qc)
+        cm = ev.compare(res.marks, qc, tol)
         total.add(cm)
-        per_session.setdefault(r.label, ev.Summary()).add(cm)
+        per_session.setdefault(r.label, ev.Summary(tolerance_ms=tol)).add(cm)
         if cfg.numbers:
             pairs_total.add(res.marks, qc)
             pairs_strict.add(res.marks, qc)
         d = out / r.label.replace("/", "_")
         d.mkdir(parents=True, exist_ok=True)
         write_ann(d / f"{r.stem}.ann", res.marks, annotator=f"autoann {__version__}", extra_header=[engine.note])
-        one = ev.Summary()
+        one = ev.Summary(tolerance_ms=tol)
         one.add(cm)
         _say(f"  {r.name}: words right {one.words_found}/{one.n_qc_words}, to fix {one.edits_needed} of {one.n_qc_words + one.n_qc_vocs} marks")
         for c in cm:
             if c.kind == ev.MATCH and not c.qc.is_vocalization and not c.qc.is_number and c.qc.num != c.test.num:
                 num_clash.append(f"{c.qc.word}: human {c.qc.num}, automatic {c.test.num}")
-            if c.kind == ev.MATCH and abs(c.diff) <= ev.TOLERANCE_MS:
+            if c.kind == ev.MATCH and abs(c.diff) <= tol:
                 continue
             kind = {ev.MATCH: "timing", ev.MISMATCH: "label", ev.QC_ONLY: "missed", ev.TEST_ONLY: "extra"}[c.kind]
             rows.append([r.name, kind, f"{(c.qc or c.test).time_ms:.0f}", c.qc.word if c.qc else "", c.test.word if c.test else "",
                          f"{c.diff:.0f}" if c.diff is not None else ""])
     title = f"autoann {__version__} against human annotations: {len(have)} recordings, {t_audio / 60:.1f} min of audio"
     text = total.text(title)
-    text += "\n(QC = the human annotations, test = the automatic ones. A mark more than 25 ms from the human one is a timing error.)"
+    text += f"\n(QC = the human annotations, test = the automatic ones. A mark more than {tol:.0f} ms from the human one is a timing error.)"
     if cfg.numbers:
         text += "\n" + pairs_total.text() + "\n" + pairs_strict.text()
     text += f"\nRunning time: {t_run / 60:.1f} min ({t_audio / max(t_run, 1e-9):.1f}x faster than real time). {engine.note}.\n"
@@ -279,6 +282,8 @@ def build_parser() -> argparse.ArgumentParser:
             q.add_argument("--wordpool", help="wordpool file (default: wordpool.txt or all_items.txt in the session or subject folder)")
             q.add_argument("--all-wavs", action="store_true", help="include every .wav, not just numbered lists and final recall")
         q.add_argument("--no-values", action="store_true", help="plain free recall: do not treat spoken numbers as tip values")
+        q.add_argument("--words-only", action="store_true",
+                       help="write only words and values, no <> marks (the VCFROP convention)")
         q.add_argument("--value-range", default="1-50", help="values outside this range are flagged (default 1-50)")
         q.add_argument("--passes", type=int, default=5, help="recognition passes per recording, 1-9 (default 5; more = slower, steadier)")
         q.add_argument("--whisper", choices=["turbo", "small.en", "base.en"], help="also consult a Whisper model (slower)")
@@ -297,11 +302,14 @@ def build_parser() -> argparse.ArgumentParser:
     common(c)
     c.add_argument("--out", default="autoann_compare", help="folder for the report (default ./autoann_compare)")
     c.add_argument("--include-automatic", action="store_true", help="also compare against .ann files that look automatic")
+    c.add_argument("--timing-tolerance", default=25, type=float, metavar="MS",
+                   help="a mark further than this from the human one is a timing error (default 25, the gauntlet rule; "
+                        "where marks are placed anywhere on the word, as in VCFROP, use 1000)")
     c.set_defaults(func=cmd_compare)
 
     u = sub.add_parser("undo", help="remove this program's drafts that nobody has edited")
     u.add_argument("paths", nargs="+")
-    u.set_defaults(func=cmd_undo, wordpool=None, all_wavs=True)
+    u.set_defaults(func=cmd_undo, wordpool=None, all_wavs=True, words_only=False)
 
     m = sub.add_parser("models", help="download the recognition model(s) now")
     m.add_argument("--whisper", choices=["turbo", "small.en", "base.en"])

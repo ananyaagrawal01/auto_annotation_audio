@@ -25,6 +25,9 @@ def fake_annotate(rec, cfg, engine):
     for e in evs:
         e.unit.how = "sound-start"
     marks = [Mark(995.0, 1, "APPLE"), Mark(1495.0, -1, "15"), Mark(2995.0, -1, "<>"), Mark(3995.0, -1, "<>"), Mark(4995.0, -1, "<>")]
+    if not cfg.vocalizations:
+        evs = evs[:2]
+        marks = marks[:2]
     return FileResult(marks=marks, events=evs, duration_ms=2000.0, n_views=5), 2.0
 
 
@@ -107,3 +110,20 @@ def test_compare_warns_when_wordpool_numbers_disagree(session, fake, tmp_path):
     out_dir = tmp_path / "cmp"
     cli.main(["compare", str(session), "--out", str(out_dir)])
     assert "different wordpool number" in (out_dir / "summary.txt").read_text()
+
+
+def test_words_only_flag_reaches_the_config(session, fake):
+    cli.main(["draft", str(session / "1.wav"), "--words-only"])
+    assert [m.word for m in read_ann(session / "1.tmp")] == ["APPLE", "15"]
+    assert "no <> marks" in (session / "auto_annotation" / "review.txt").read_text()
+
+
+def test_compare_timing_tolerance(session, fake, tmp_path):
+    (session / "0.ann").write_text(HEADER_START + "\n#Annotator: RA\n\n1200.0\t1\tAPPLE\n1700.0\t-1\t15\n")   # marks 200 ms late
+    out_dir = tmp_path / "cmp"
+    cli.main(["compare", str(session / "0.wav"), "--words-only", "--out", str(out_dir)])
+    assert "Timing errors on words (> 25 ms):      2" in (out_dir / "summary.txt").read_text()
+    cli.main(["compare", str(session / "0.wav"), "--words-only", "--timing-tolerance", "1000", "--out", str(out_dir)])
+    text = (out_dir / "summary.txt").read_text()
+    assert "Timing errors on words (> 1000 ms):      0" in text
+    assert "Words found with the right label:      2" in text
